@@ -100,7 +100,7 @@ export const COMMUNITIES: CommunityConfig[] = [
     ],
   },
   {
-    pubkey: 'npub1l57mdhhlkuulspszd6qarjxennpytglns6kth2agmjvrwyx8aqdqgj645x',
+    pubkey: 'npub1tmz8tnm855lz7nakwuchwlhene57azgm82tsm2epw8t6pyp5yzeqjtzwp6',
     region: 'Paraguay',
     social: [
       { type: 'x', url: 'https://x.com/BTCParaguay' },
