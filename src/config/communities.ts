@@ -99,6 +99,15 @@ export const COMMUNITIES: CommunityConfig[] = [
       { type: 'email', url: 'mailto:mostromexico@lulus.com.mx' },
     ],
   },
+  {
+    pubkey: 'npub1l57mdhhlkuulspszd6qarjxennpytglns6kth2agmjvrwyx8aqdqgj645x',
+    region: 'Paraguay',
+    social: [
+      { type: 'x', url: 'https://x.com/BTCParaguay' },
+      { type: 'instagram', url: 'https://www.instagram.com/bitcoinparaguay/' },
+    ],
+    website: 'https://bitcoinparaguay.org',
+  },
 ];
 
 /** Default Mostro relay for fetching community metadata */
