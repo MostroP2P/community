@@ -80,6 +80,7 @@ export const COMMUNITIES: CommunityConfig[] = [
     region: 'Europa',
     social: [
       { type: 'telegram', url: 'https://t.me/MostroEuropaCommunity' },
+      { type: 'simplex', url: 'https://smp4.simplex.im/g#iK1XkR7PQtCnzgB8qD0x0n00wxMbXP6qD7854xp6EXE' },
     ],
     website: 'https://mostroeuropa.github.io/',
   },
@@ -125,4 +126,5 @@ export const SOCIAL_ICONS: Record<string, string> = {
   matrix: '🔗',
   tiktok: '📺',
   email: '✉️',
+  simplex: '🔐',
 };
