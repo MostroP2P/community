@@ -50,6 +50,7 @@ export const COMMUNITIES: CommunityConfig[] = [
       { type: 'instagram', url: 'https://www.instagram.com/btcxbolivia' },
       { type: 'tiktok', url: 'https://www.tiktok.com/@btcxbolivia' },
     ],
+    website: 'https://bitcoinbolivia.org/',
   },
   {
     pubkey: 'npub1qqqqnms7fvwu0tw3n2esunhc2ntm2chzpzmzdphajqpt2zeym2asr7ata2',
