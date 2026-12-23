@@ -79,7 +79,6 @@ export const COMMUNITIES: CommunityConfig[] = [
     pubkey: 'npub1mg36x8t42usn32upfxg35ppzfqf2xj76v7w2hf7trqj0ma79jtkqrj3q9m',
     region: 'Europa',
     social: [
-      { type: 'telegram', url: 'https://t.me/MostroEuropaCommunity' },
       { type: 'simplex', url: 'https://smp4.simplex.im/g#iK1XkR7PQtCnzgB8qD0x0n00wxMbXP6qD7854xp6EXE' },
     ],
     website: 'https://mostroeuropa.github.io/',
