@@ -1,24 +1,18 @@
 ---
 import { type Locale, t, getLocalePath } from '../i18n/translations';
-import { COMMUNITIES, RELAY, SOCIAL_ICONS } from '../config/communities';
 
 interface Props { locale: Locale; }
 const { locale } = Astro.props;
 const i = t(locale);
 
-// Serialize config and translations for client-side use
-const clientConfig = JSON.stringify({
-  communities: COMMUNITIES,
-  relay: RELAY,
-  socialIcons: SOCIAL_ICONS,
-  translations: {
-    allCurrencies: i.communities.allCurrencies,
-    fee: i.communities.fee,
-    web: i.communities.web,
-    pubkeyCopied: i.communities.pubkeyCopied,
-    copyPubkey: i.communities.copyPubkey,
-  },
-});
+// Translations used by the client-side script
+const labels = {
+  allCurrencies: i.communities.allCurrencies,
+  fee: i.communities.fee,
+  web: i.communities.web,
+  pubkeyCopied: i.communities.pubkeyCopied,
+  copyPubkey: i.communities.copyPubkey,
+};
 ---
 
 <section class="section" id="communities">
@@ -26,7 +20,7 @@ const clientConfig = JSON.stringify({
     <h2 class="section-title">{i.communities.title}</h2>
     <p class="section-subtitle">{i.communities.subtitle}</p>
 
-    <div class="communities-grid" id="communities-grid">
+    <div class="communities-grid" id="communities-grid" data-labels={JSON.stringify(labels)}>
       <!-- Loading skeleton -->
       <div class="community-card glass skeleton-card" id="skeleton-1">
         <div class="skeleton-line skeleton-short"></div>
@@ -40,6 +34,10 @@ const clientConfig = JSON.stringify({
       </div>
     </div>
 
+    <template id="copy-icon">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+    </template>
+
     <div class="add-community">
       <p>{i.communities.startTitle}</p>
       <a href={getLocalePath(locale, '/call-for-action')} class="btn btn-outline">{i.communities.startCta}</a>
@@ -47,298 +45,43 @@ const clientConfig = JSON.stringify({
   </div>
 </section>
 
-<script define:vars={{ clientConfig }}>
-  const CONFIG = JSON.parse(clientConfig);
-  const { communities: COMMUNITIES, relay: RELAY, socialIcons: SOCIAL_ICONS, translations: T } = CONFIG;
+<script>
+  import { COMMUNITIES, RELAY } from '../config/communities';
+  import { renderCard } from '../lib/communities/card';
+  import { loadCommunities } from '../lib/communities/nostr';
 
-  function escapeHtml(str) {
-    const div = document.createElement('div');
-    div.appendChild(document.createTextNode(str));
-    return div.innerHTML;
-  }
-
-  function isValidUrl(str) {
-    try {
-      const url = new URL(str);
-      return url.protocol === 'https:' || url.protocol === 'http:';
-    } catch { return false; }
-  }
-
-  function formatSats(sats) {
-    const num = parseInt(sats, 10);
-    if (isNaN(num)) return '';
-    if (num >= 1_000_000) return (num / 1_000_000).toFixed(1).replace(/\.0$/, '') + 'M';
-    if (num >= 1_000) return (num / 1_000).toFixed(0) + 'K';
-    return num.toLocaleString();
-  }
-
-  function isHexPubkey(value) {
-    return /^[0-9a-f]{64}$/i.test(value);
-  }
-
-  function bytesToHex(bytes) {
-    return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
-  }
-
-  function convertBits(data, fromBits, toBits, pad) {
-    let acc = 0;
-    let bits = 0;
-    const result = [];
-    const maxV = (1 << toBits) - 1;
-    const maxAcc = (1 << (fromBits + toBits - 1)) - 1;
-
-    for (const value of data) {
-      if (value < 0 || value >> fromBits !== 0) return null;
-      acc = ((acc << fromBits) | value) & maxAcc;
-      bits += fromBits;
-      while (bits >= toBits) {
-        bits -= toBits;
-        result.push((acc >> bits) & maxV);
-      }
-    }
-
-    if (pad) {
-      if (bits > 0) result.push((acc << (toBits - bits)) & maxV);
-    } else if (bits >= fromBits || ((acc << (toBits - bits)) & maxV) !== 0) {
-      return null;
-    }
-
-    return result;
-  }
-
-  function decodeNpub(value) {
-    const normalized = value.trim().toLowerCase();
-    if (!normalized.startsWith('npub1')) return null;
-
-    const alphabet = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
-    const separatorIndex = normalized.lastIndexOf('1');
-    if (separatorIndex <= 0 || separatorIndex + 7 > normalized.length) return null;
-
-    const prefix = normalized.slice(0, separatorIndex);
-    if (prefix !== 'npub') return null;
-
-    const words = normalized
-      .slice(separatorIndex + 1)
-      .split('')
-      .map(char => alphabet.indexOf(char));
-
-    if (words.some(word => word < 0)) return null;
-    if (words.length < 7) return null;
-
-    const payload = words.slice(0, -6);
-    const bytes = convertBits(payload, 5, 8, false);
-    if (!bytes) return null;
-
-    const hex = bytesToHex(new Uint8Array(bytes));
-    return isHexPubkey(hex) ? hex : null;
-  }
-
-  function normalizePubkey(value) {
-    const normalized = value.trim();
-    if (isHexPubkey(normalized)) return normalized.toLowerCase();
-    return decodeNpub(normalized);
-  }
-
-  function renderCard(c) {
-    const name = escapeHtml(c.name || c.region);
-    const desc = c.about ? escapeHtml(c.about) : '';
-    const picture = c.picture && isValidUrl(c.picture) ? c.picture : '';
-    const website = c.metaWebsite && isValidUrl(c.metaWebsite) ? c.metaWebsite : (c.website || '');
-    const currencies = c.currencies || [];
-    const hasRelayData = c.currencies !== undefined;
-    const minMax = c.minAmount && c.maxAmount
-      ? `${formatSats(c.minAmount)} – ${formatSats(c.maxAmount)} sats`
-      : '';
-    const fee = c.fee ? `${(parseFloat(c.fee) * 100).toFixed(1)}%` : '';
-
-    const pictureHtml = picture
-      ? `<img src="${escapeHtml(picture)}" alt="${name}" class="card-avatar" loading="lazy" />`
-      : `<div class="card-avatar-placeholder">🧌</div>`;
-
-    const currenciesHtml = currencies.length > 0
-      ? currencies.map(cur => `<span class="currency-tag">${escapeHtml(cur)}</span>`).join('')
-      : hasRelayData ? `<span class="currency-tag currency-all">${T.allCurrencies}</span>` : '';
-
-    const socialHtml = c.social.map(s => {
-      const icon = SOCIAL_ICONS[s.type] || '🔗';
-      const label = s.type.charAt(0).toUpperCase() + s.type.slice(1);
-      const labelText = label == 'X' ? '' : label;
-      return `<a href="${s.url}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" title="${label}">${icon} ${labelText}</a>`;
-    }).join('');
-
-    const websiteHtml = website
-      ? `<a href="${escapeHtml(website)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" title="Website">${T.web}</a>`
-      : '';
-
-    const statsHtml = (minMax || fee)
-      ? `<div class="card-stats">
-          ${minMax ? `<span class="stat-item">📊 ${minMax}</span>` : ''}
-          ${fee ? `<span class="stat-item">💰 ${T.fee}: ${fee}</span>` : ''}
-        </div>`
-      : '';
-
-    const pubkeyShort = c.pubkey.slice(0, 8) + '…' + c.pubkey.slice(-8);
-
-    return `
-      <div class="community-card glass">
-        <div class="card-header">
-          <div class="card-identity">
-            ${pictureHtml}
-            <div>
-              <h3 class="card-name">${name}</h3>
-              <span class="card-region">${c.region}</span>
-            </div>
-          </div>
-          <button class="copy-pubkey" data-pubkey="${c.pubkey}" title="${T.copyPubkey}: ${pubkeyShort}">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-          </button>
-        </div>
-        ${desc ? `<p class="card-desc">${desc}</p>` : ''}
-        ${currenciesHtml ? `<div class="card-currencies">${currenciesHtml}</div>` : ''}
-        ${statsHtml}
-        <div class="card-actions">
-          ${socialHtml}
-          ${websiteHtml}
-        </div>
-      </div>
-    `;
-  }
-
-  function renderCopyToast() {
+  function renderCopyToast(message: string) {
     let toast = document.getElementById('copy-toast');
     if (!toast) {
       toast = document.createElement('div');
       toast.id = 'copy-toast';
       toast.className = 'copy-toast';
-      toast.textContent = T.pubkeyCopied;
+      toast.textContent = message;
       document.body.appendChild(toast);
     }
     toast.classList.add('show');
     setTimeout(() => {
-      if (toast) toast.classList.remove('show');
+      toast.classList.remove('show');
     }, 2000);
   }
 
-  async function fetchFromRelay(pubkeys) {
-    const results = new Map();
-    pubkeys.forEach(pk => results.set(pk, {}));
-
-    return new Promise((resolve) => {
-      const timeout = setTimeout(() => {
-        try { ws.close(); } catch {}
-        resolve(results);
-      }, 10000);
-
-      let ws;
-      try {
-        ws = new WebSocket(RELAY);
-      } catch {
-        clearTimeout(timeout);
-        resolve(results);
-        return;
-      }
-
-      const subId = 'mostro-' + Math.random().toString(36).slice(2, 8);
-
-      ws.onopen = () => {
-        // Request kind 0 and kind 38385 for all pubkeys
-        const req = JSON.stringify([
-          'REQ', subId,
-          { kinds: [0], authors: pubkeys },
-          { kinds: [38385], authors: pubkeys, '#y': ['mostro'] },
-        ]);
-        ws.send(req);
-      };
-
-      ws.onmessage = (msg) => {
-        try {
-          const data = JSON.parse(msg.data);
-          if (data[0] === 'EVENT' && data[1] === subId) {
-            const event = data[2];
-            const entry = results.get(event.pubkey);
-            if (!entry) return;
-
-            if (event.kind === 0) {
-              if (!entry.kind0 || event.created_at > entry.kind0.created_at) {
-                entry.kind0 = event;
-              }
-            } else if (event.kind === 38385) {
-              if (!entry.kind38385 || event.created_at > entry.kind38385.created_at) {
-                entry.kind38385 = event;
-              }
-            }
-          } else if (data[0] === 'EOSE') {
-            clearTimeout(timeout);
-            ws.send(JSON.stringify(['CLOSE', subId]));
-            ws.close();
-            resolve(results);
-          }
-        } catch {}
-      };
-
-      ws.onerror = () => {
-        clearTimeout(timeout);
-        resolve(results);
-      };
-    });
-  }
-
-  function getTag(event, name) {
-    const tag = event.tags.find(t => t[0] === name);
-    return tag ? tag[1] : undefined;
-  }
-
-  async function loadCommunities() {
+  async function init() {
     const grid = document.getElementById('communities-grid');
-    if (!grid) return;
+    const copyIcon = document.querySelector<HTMLTemplateElement>('#copy-icon');
+    if (!grid || !copyIcon) return;
 
-    const normalizedCommunities = COMMUNITIES
-      .map(c => {
-        const relayPubkey = normalizePubkey(c.pubkey);
-        return relayPubkey ? { ...c, relayPubkey } : null;
-      })
-      .filter(community => community !== null);
-
-    const pubkeys = [...new Set(normalizedCommunities.map(c => c.relayPubkey))];
-    const nostrData = await fetchFromRelay(pubkeys);
-
-    const cards = normalizedCommunities.map(c => {
-      const data = nostrData.get(c.relayPubkey);
-      const result = { ...c };
-
-      if (data?.kind0) {
-        try {
-          const meta = JSON.parse(data.kind0.content);
-          result.name = meta.name || undefined;
-          result.about = meta.about || undefined;
-          result.picture = meta.picture || undefined;
-          result.metaWebsite = meta.website || undefined;
-        } catch {}
-      }
-
-      if (data?.kind38385) {
-        const ev = data.kind38385;
-        const fiat = getTag(ev, 'fiat_currencies_accepted');
-        result.currencies = fiat ? fiat.split(',').map(s => s.trim()).filter(Boolean) : [];
-        result.minAmount = getTag(ev, 'min_order_amount');
-        result.maxAmount = getTag(ev, 'max_order_amount');
-        result.fee = getTag(ev, 'fee');
-      }
-
-      return result;
-    });
-
-    // Render
-    grid.innerHTML = cards.map(renderCard).join('');
+    const labels = JSON.parse(grid.dataset.labels ?? '{}');
+    const communities = await loadCommunities(RELAY, COMMUNITIES);
+    grid.replaceChildren(...communities.map(c => renderCard(c, labels, copyIcon.content)));
 
     // Attach copy handlers
-    grid.querySelectorAll('.copy-pubkey').forEach(btn => {
+    grid.querySelectorAll<HTMLElement>('.copy-pubkey').forEach(btn => {
       btn.addEventListener('click', async () => {
         const pubkey = btn.dataset.pubkey;
         if (!pubkey) return;
         try {
           await navigator.clipboard.writeText(pubkey);
-          renderCopyToast();
+          renderCopyToast(labels.pubkeyCopied);
         } catch {
           // Fallback
           const ta = document.createElement('textarea');
@@ -349,13 +92,13 @@ const clientConfig = JSON.stringify({
           ta.select();
           document.execCommand('copy');
           document.body.removeChild(ta);
-          renderCopyToast();
+          renderCopyToast(labels.pubkeyCopied);
         }
       });
     });
   }
 
-  loadCommunities();
+  init();
 </script>
 
 <style is:global>
