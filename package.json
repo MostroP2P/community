@@ -6,10 +6,16 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "astro": "astro"
+    "astro": "astro",
+    "test": "vitest run"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.0",
-    "astro": "^5.17.1"
+    "astro": "^5.17.1",
+    "nostr-tools": "^2.26.1"
+  },
+  "devDependencies": {
+    "happy-dom": "^21.0.4",
+    "vitest": "^3.2.7"
   }
 }
